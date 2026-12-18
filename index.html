@@ -344,7 +344,7 @@ let byD={}; sales.forEach(r=>byD[r.docCat]=(byD[r.docCat]||0)+1); rets.forEach(r
 document.getElementById("docBars").innerHTML=Object.keys(byD).length?Object.keys(byD).map(d=>`<div class="bar-row"><span>${CATNAME[d]||d}</span><div class="bar"><i style="width:${Math.round(Math.abs(byD[d])/maxD*100)}%"></i></div><b>${byD[d]}</b></div>`).join(""):"لسه مفيش بيانات";
 let top=Object.keys(byB).sort((a,b)=>byB[b]-byB[a])[0]; document.getElementById("topBranch").innerHTML=top?`🏆 أعلى فرع صافي وثائق: <b>${top} - ${BRANCHES[top]}</b> = ${byB[top].toLocaleString()} ج`:"";
 // Combined table - 15 columns
-document.getElementById("tbody").innerHTML=list.map(r=>{let idx=records.indexOf(r); let st=r.status==="returned"?`<span class="badge b-ret">↩️ تم إرجاع الوثيقة</span>`:`<span class="badge b-sale">بيع</span>`; return `<tr class="${r.status==="returned"?"returned":""}"><td>${r.date}</td><td><b>${r.code}</b></td><td>${r.branch}</td><td>${r.name}</td><td style="direction:ltr">${r.nid||""}</td><td style="direction:ltr">${r.phone||""}</td><td><b>${r.serial}</b></td><td>${r.desc}</td><td>${(r.price||0).toLocaleString()}</td><td><b>${r.doc||""}</b></td><td><b>${(r.docPrice||0).toLocaleString()}</b></td><td>${st}</td><td>${r.status==="returned"?`<span class="badge b-note">${r.returnNote||""}</span>`:"-"}</td><td>${r.status==="returned"?`<b>${r.returnDate||""}</b>`:"-"}</td><td>${r.status==="returned"?`<button onclick="undoReturn(${idx})">إلغاء المرتجع</button>`:`<button onclick="returnFromTable(${idx})">↩️ مرتجع</button> <button onclick="delRec(${idx})">حذف</button>`}</td></tr>`;}).join("");
+document.getElementById("tbody").innerHTML=list.map(r=>{let idx=records.indexOf(r); let st=r.status==="returned"?`<span class="badge b-ret">↩️ تم إرجاع الوثيقة</span>`:`<span class="badge b-sale">بيع</span>`; return `<tr class="${r.status==="returned"?"returned":""}"><td>${r.date}</td><td><b>${r.code}</b></td><td>${r.branch}</td><td>${r.name}</td><td style="direction:ltr">${r.nid||""}</td><td style="direction:ltr">${r.phone||""}</td><td><b>${r.serial}</b></td><td>${r.desc}</td><td>${(r.price||0).toLocaleString()}</td><td><b>${r.doc||""}</b></td><td><b>${(r.docPrice||0).toLocaleString()}</b></td><td>${st}</td><td>${r.status==="returned"?`<span class="badge b-note">${r.returnNote||""}</span>`:"-"}</td><td>${r.status==="returned"?`<b>${r.returnDate||""}</b>`:"-"}</td><td>${r.status==="returned"?`<button onclick="editRec(${idx})">✏️ تعديل</button> <button onclick="undoReturn(${idx})">إلغاء المرتجع</button>`:`<button onclick="editRec(${idx})">✏️ تعديل</button> <button onclick="returnFromTable(${idx})">↩️ مرتجع</button> <button onclick="delRec(${idx})">حذف</button>`}</td></tr>`;}).join("");
 document.getElementById("emptyMsg").style.display=list.length?"none":"block";
 let sDevL=list.filter(r=>r.status!=="returned").reduce((x,r)=>x+(r.price||0),0), sDocL=list.filter(r=>r.status!=="returned").reduce((x,r)=>x+(r.docPrice||0),0);
 let rDevL=list.filter(r=>r.status==="returned").reduce((x,r)=>x+(r.price||0),0), rDocL=list.filter(r=>r.status==="returned").reduce((x,r)=>x+(r.docPrice||0),0);
@@ -417,7 +417,7 @@ function openBranch(c){ if(current&&current.type==="branch") c=current.code; sel
 function changePass(c){branchPass[c]=document.getElementById("pass_"+c).value.trim()||"123"; savePass(); alert("تم تغيير باسورد فرع "+c+" إلى: "+branchPass[c]);}
 function renderDocsTable(){let list=[...DOCS]; let q=document.getElementById("docFilter")?document.getElementById("docFilter").value.trim():""; let cat=document.getElementById("docFilterCat")?document.getElementById("docFilterCat").value:""; if(q) list=list.filter(d=>(d.code+d.label+CATNAME[d.cat]).includes(q)); if(cat) list=list.filter(d=>d.cat===cat); list.sort((a,b)=>{let av=a[docSort.key],bv=b[docSort.key]; if(typeof av==="number") return (av-bv)*docSort.dir; return String(av).localeCompare(String(bv))*docSort.dir;}); let h=`<table><tr><th onclick="sortDocs('code')">كود الوثيقة</th><th onclick="sortDocs('label')">الوصف</th><th onclick="sortDocs('price')">تمن الوثيقة</th><th onclick="sortDocs('cat')">النوع</th></tr>`; list.forEach(d=>{h+=`<tr><td><b>${d.code}</b></td><td>${d.label}</td><td><b>${d.price.toLocaleString()} ج</b></td><td>${CATNAME[d.cat]}</td></tr>`}); h+=`</table>`; document.getElementById("docsTable").innerHTML=h;}
 
-const SHEET_URL="https://script.google.com/macros/s/AKfycbwpfnYdnRB_L30oLn7kSr9tDQ7EzJCS2A2NjdFgWy0DG9uoMlEVKygd0CeqNCRbkywuBg/exec";
+const SHEET_URL="https://script.google.com/macros/s/AKfycbwIcNPl_EsL2KE20srSpwa6zUv1hNk46NswwxevDpULTlog5TtWt-I-ghnO53zs_4hDYA/exec";
 function sheetRow(r){return [r.date||"",r.code||"",r.branch||"",r.name||"",r.nid||"",r.phone||"",r.serial||"",r.desc||"",r.price||0,r.doc||"",r.docLabel||"",r.docPrice||0,r.total||0,r.status==="returned"?"مرتجع":"بيع",r.notes||""];}
 async function syncToGoogleSheet(){
  let msg=document.getElementById("sheetMsg"),btn=document.getElementById("sheetBtn");
@@ -530,5 +530,58 @@ function checkServer(){ if(!navigator.onLine){setServerStatus("off","مفيش ن
 function syncRecordsToFirebase(){}
 function syncSettingsToFirebase(){}
 setTimeout(loadFromSheet,500);
+</script>
+
+<script>
+// ===== Edit document + update row in sheet =====
+let editingRec=null;
+function editRec(idx){
+ let r=records[idx]; if(!r)return;
+ editingRec={idx:idx,serial:r.serial,doc:r.doc,wasSynced:!!r.sheetSynced,status:r.status,returnDate:r.returnDate||r.retDate||"",returnNote:r.returnNote||"",returnSheetSynced:!!r.returnSheetSynced};
+ const set=(id,v)=>document.getElementById(id).value=v||"";
+ set("f_code",r.code);set("f_date",r.date);set("f_name",r.name);set("f_nid",r.nid);set("f_phone",r.phone);
+ set("f_serial",r.serial);set("f_desc",r.desc);set("f_price",r.price);set("f_doc",r.doc);set("f_notes",r.notes);
+ if(typeof onDocChange==="function")try{onDocChange()}catch(e){}
+ if(typeof onCodeChange==="function")try{onCodeChange()}catch(e){}
+ showTab("reg",document.querySelectorAll(".tab")[0]);
+ window.scrollTo(0,0);
+ alert("عدل البيانات وبعدين دوس حفظ الوثيقة. لو الوثيقة كانت مترحلة للشيت، لما ترحل تاني الرو بتاعها هيتعدل في الشيت ومش هيتضاف رو جديد.");
+}
+const origSaveRecord=saveRecord;
+saveRecord=function(){
+ if(!editingRec){origSaveRecord();return;}
+ let old=records[editingRec.idx];
+ records.splice(editingRec.idx,1);
+ let before=records.length;
+ origSaveRecord();
+ if(records.length===before){ // validation failed, restore
+   records.splice(editingRec.idx,0,old); render(); return;
+ }
+ let nr=records[0];
+ nr.status=editingRec.status;
+ if(editingRec.status==="returned"){nr.returnDate=editingRec.returnDate;nr.returnNote=editingRec.returnNote;}
+ if(editingRec.wasSynced){nr.sheetSynced=true;nr.sheetUpdateKey={serial:editingRec.serial,doc:editingRec.doc};}
+ if(editingRec.returnSheetSynced){nr.returnSheetSynced=true;nr.returnUpdateKey={serial:editingRec.serial,doc:editingRec.doc};}
+ editingRec=null; saveRec(); render();
+};
+const origSync=syncToGoogleSheet;
+syncToGoogleSheet=async function(){
+ let ups=records.filter(r=>r.sheetUpdateKey&&(!current||current.type!=="branch"||r.code===current.code));
+ let rups=records.filter(r=>r.returnUpdateKey&&(!current||current.type!=="branch"||r.code===current.code));
+ if(ups.length||rups.length){
+  let msg=document.getElementById("sheetMsg");
+  try{
+   msg.textContent="⏳ جاري تعديل "+ups.length+" وثيقة في الشيت...";
+   let res=await fetch(SHEET_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({sales:[],returns:[],
+     updates:ups.map(r=>({serial:r.sheetUpdateKey.serial,doc:r.sheetUpdateKey.doc,row:sheetRow(r)})),
+     returnUpdates:rups.map(r=>({serial:r.returnUpdateKey.serial,doc:r.returnUpdateKey.doc,row:[...sheetRow(r),r.returnDate||"",r.returnNote||""]}))})});
+   let out=await res.json(); if(!out.ok)throw 0;
+   ups.forEach(r=>delete r.sheetUpdateKey); rups.forEach(r=>delete r.returnUpdateKey); saveRec();
+   msg.textContent="✅ اتعدل "+(out.updated||0)+" رو في الشيت";
+  }catch(e){msg.textContent="❌ تعديل الشيت فشل، حاول تاني";return;}
+ }
+ origSync();
+};
 </script>
 </body></html>
