@@ -795,4 +795,57 @@ function renderDeviceAnalysis(){
 const origRender=render;
 render=function(){origRender();try{renderDeviceAnalysis()}catch(e){}};
 </script>
+
+<script>
+// ===== Interactive device charts =====
+const DEV_COLORS={"موبايل":"#0E6BFF","لابتوب":"#FF7A00","ساعة":"#7c3aed","تابلت":"#059669","سماعات":"#db2777","تلفزيون":"#0891b2","أخرى":"#64748b"};
+const CAT_COLORS={INSURANCE:"#0E6BFF",WARRANTY:"#FF7A00",BOTH:"#059669",USED:"#db2777"};
+function pickDevice(tp){
+ let sel=document.getElementById("ana_devtype");
+ sel.value=(sel.value===tp?"":tp);
+ renderDeviceAnalysis();
+}
+const renderDevTableOnly=renderDeviceAnalysis;
+renderDeviceAnalysis=function(){
+ renderDevTableOnly();
+ let box=document.getElementById("devTypeBox"); if(!box)return;
+ let branch=(document.getElementById("ana_branch")||{}).value||"";
+ let from=(document.getElementById("flt_from2")||{}).value||"";
+ let to=(document.getElementById("flt_to2")||{}).value||"";
+ let cat=(document.getElementById("ana_doccat")||{}).value||"";
+ let list=records.filter(r=>(!branch||r.code===branch)&&(!from||r.date>=from)&&(!to||r.date<=to)&&(!cat||r.docCat===cat));
+ let types=["موبايل","لابتوب","ساعة","تابلت","سماعات","تلفزيون","أخرى"];
+ let rows=types.map(tp=>{
+  let sub=list.filter(r=>deviceType(r.desc)===tp);
+  let sales=sub.filter(r=>r.status!=="returned"),rets=sub.filter(r=>r.status==="returned");
+  let byCat={};["INSURANCE","WARRANTY","BOTH","USED"].forEach(c=>byCat[c]=Math.max(0,sales.filter(r=>r.docCat===c).length-rets.filter(r=>r.docCat===c).length));
+  return {tp,net:sales.length-rets.length,byCat};
+ }).filter(r=>r.net>0);
+ if(!rows.length)return;
+ let total=rows.reduce((x,r)=>x+r.net,0);
+ // donut via conic-gradient
+ let acc=0,parts=rows.map(r=>{let a=acc/total*360;acc+=r.net;let b=acc/total*360;return DEV_COLORS[r.tp]+" "+a+"deg "+b+"deg";});
+ let donut=`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+  <div title="صافي الوثائق: ${total}" style="width:190px;height:190px;border-radius:50%;background:conic-gradient(${parts.join(",")});display:flex;align-items:center;justify-content:center;flex:none">
+   <div style="width:105px;height:105px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:26px">${total}</b><small>وثيقة صافي</small></div></div>
+  <div style="display:flex;flex-direction:column;gap:7px">`+
+  rows.map(r=>`<button onclick="pickDevice('${r.tp}')" title="دوس للفلترة بـ${r.tp}، ودوس تاني للإلغاء" style="display:flex;gap:8px;align-items:center;background:#fff;border:1.5px solid ${DEV_COLORS[r.tp]};border-radius:20px;padding:5px 13px;cursor:pointer;font-weight:800">
+   <span style="width:13px;height:13px;border-radius:50%;background:${DEV_COLORS[r.tp]};display:inline-block"></span>${r.tp}: ${r.net} (${Math.round(r.net/total*100)}%)</button>`).join("")+
+  `</div></div>`;
+ let maxNet=Math.max(...rows.map(r=>r.net));
+ let bars=`<div style="margin-top:18px;display:flex;flex-direction:column;gap:11px">`+
+  rows.map(r=>{
+   let segs=["INSURANCE","WARRANTY","BOTH","USED"].filter(c=>r.byCat[c]>0)
+     .map(c=>`<div title="${c}: ${r.byCat[c]} وثيقة" style="background:${CAT_COLORS[c]};height:100%;width:${r.byCat[c]/maxNet*100}%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;min-width:${r.byCat[c]?"26px":"0"}">${r.byCat[c]}</div>`).join("");
+   return `<div style="display:flex;gap:10px;align-items:center;cursor:pointer" onclick="pickDevice('${r.tp}')" title="دوس للفلترة بـ${r.tp}">
+    <b style="width:70px;flex:none">${r.tp}</b>
+    <div style="flex:1;display:flex;height:26px;border-radius:7px;overflow:hidden;background:#eef2f7">${segs}</div>
+    <b style="width:45px">${r.net}</b></div>`;
+  }).join("")+`</div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:9px;font-weight:700">
+   ${["INSURANCE","WARRANTY","BOTH","USED"].map(c=>`<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${CAT_COLORS[c]}"></span> ${c}</span>`).join("")}
+  </div><hr style="margin:18px 0;border:none;border-top:1.5px solid #e5e7eb">`;
+ box.innerHTML=donut+bars+box.innerHTML;
+};
+</script>
 </body></html>
