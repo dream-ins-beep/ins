@@ -150,6 +150,11 @@ select option{background:#0f172a;color:#fff}
 <div class="kpi k2"><small>فلوس أجهزة (صافي)</small><b id="k2">0 ج</b></div>
 <div class="kpi k4"><small>فلوس وثائق (صافي)</small><b id="kDoc">0 ج</b></div>
 <div class="kpi k6"><small>الإجمالي كله (صافي)</small><b id="kTotal">0 ج</b></div></div>
+<div class="card" style="margin-top:12px;border:1.5px solid #0E6BFF"><h2>📱 تحليل الوثائق حسب نوع الجهاز</h2>
+<div class="desc">كام وثيقة طلعت على موبايل وكام على لابتوب وكام على ساعة، بالصافي بعد المرتجعات. بيحترم فلتر الفرع والتاريخ اللي فوق.</div>
+<div class="filters"><div><label>نوع الوثيقة</label><select id="ana_doccat" onchange="renderDeviceAnalysis()"><option value="">كل الأنواع</option><option value="INSURANCE">INSURANCE</option><option value="WARRANTY">Extended Warranty</option><option value="BOTH">INSURANCE + Warranty</option><option value="USED">USED Screen</option></select></div>
+<div><label>نوع الجهاز</label><select id="ana_devtype" onchange="renderDeviceAnalysis()"><option value="">كل الأجهزة</option><option>موبايل</option><option>لابتوب</option><option>ساعة</option><option>تابلت</option><option>سماعات</option><option>تلفزيون</option><option>أخرى</option></select></div></div>
+<div id="devTypeBox" style="margin-top:10px"></div></div>
 <div class="card" style="margin-top:12px;border:1.5px solid #FF7A00"><h2>🏆 الأوائل - اللي تشتغل عليه</h2><div id="topCards" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px"></div></div>
 <div class="grid" style="margin-top:12px"><div class="card" style="margin:0"><h2>📊 مبيعات كل فرع - فلوس صافي</h2><canvas id="chartBranch" height="220"></canvas></div>
 <div class="card" style="margin:0"><h2>🥧 الوثائق حسب النوع - صافي</h2><canvas id="chartDoc" height="220"></canvas></div></div>
@@ -742,5 +747,52 @@ syncToGoogleSheet=async function(){
  saveRec();
  syncBeforeReturnFix();
 };
+</script>
+
+<script>
+// ===== Device type analysis =====
+function deviceType(desc){
+ let d=String(desc||"").toUpperCase();
+ if(!d.trim())return "أخرى";
+ if(/WATCH|BAND/.test(d))return "ساعة";
+ if(/PAD|TAB|TABLET|IPAD/.test(d))return "تابلت";
+ if(/LAPTOP|NOTEBOOK|MACBOOK|TUF|VICTUS|IDEAPAD|VIVOBOOK|ZENBOOK|THINKPAD|PAVILION|INSPIRON|LEGION|LOQ|NITRO|PREDATOR|ROG|MSI|GAMING F|CORE I|RYZEN/.test(d))return "لابتوب";
+ if(/BUDS|AIRPODS|EARBUD|HEADPHONE/.test(d))return "سماعات";
+ if(/TV|TELEVISION/.test(d))return "تلفزيون";
+ if(/IPHONE|SAMSUNG|GALAXY|VIVO|OPPO|REALME|HONOR|HUAWEI|XIAOMI|REDMI|POCO|INFINIX|TECNO|NOKIA|MOTOROLA|PIXEL|ONEPLUS/.test(d))return "موبايل";
+ return "أخرى";
+}
+function renderDeviceAnalysis(){
+ let box=document.getElementById("devTypeBox"); if(!box)return;
+ let branch=(document.getElementById("ana_branch")||{}).value||"";
+ let from=(document.getElementById("flt_from2")||{}).value||"";
+ let to=(document.getElementById("flt_to2")||{}).value||"";
+ let cat=(document.getElementById("ana_doccat")||{}).value||"";
+ let dev=(document.getElementById("ana_devtype")||{}).value||"";
+ let list=records.filter(r=>(!branch||r.code===branch)&&(!from||r.date>=from)&&(!to||r.date<=to)&&(!cat||r.docCat===cat)&&(!dev||deviceType(r.desc)===dev));
+ let types=["موبايل","لابتوب","ساعة","تابلت","سماعات","تلفزيون","أخرى"];
+ let rows=types.map(tp=>{
+  let sub=list.filter(r=>deviceType(r.desc)===tp);
+  let sales=sub.filter(r=>r.status!=="returned"), rets=sub.filter(r=>r.status==="returned");
+  let net=sales.length-rets.length;
+  let docMoney=sales.reduce((x,r)=>x+(r.docPrice||0),0)-rets.reduce((x,r)=>x+(r.docPrice||0),0);
+  let devMoney=sales.reduce((x,r)=>x+(r.price||0),0)-rets.reduce((x,r)=>x+(r.price||0),0);
+  let byCat={};["INSURANCE","WARRANTY","BOTH","USED"].forEach(c=>{
+    byCat[c]=sales.filter(r=>r.docCat===c).length-rets.filter(r=>r.docCat===c).length;});
+  return {tp,sales:sales.length,rets:rets.length,net,docMoney,devMoney,byCat,
+    avg:sales.length?Math.round(sales.reduce((x,r)=>x+(r.price||0),0)/sales.length):0};
+ }).filter(r=>r.sales||r.rets);
+ let totalNet=rows.reduce((x,r)=>x+r.net,0)||1;
+ let maxNet=Math.max(1,...rows.map(r=>Math.abs(r.net)));
+ let icons={"موبايل":"📱","لابتوب":"💻","ساعة":"⌚","تابلت":"📟","سماعات":"🎧","تلفزيون":"📺","أخرى":"📦"};
+ box.innerHTML=`<table><thead><tr><th>نوع الجهاز</th><th>وثائق بيع</th><th>مرتجع</th><th>الصافي</th><th>النسبة</th><th>INSURANCE</th><th>Warranty</th><th>الاتنين</th><th>USED</th><th>فلوس وثائق صافي</th><th>متوسط سعر الجهاز</th></tr></thead><tbody>`+
+  rows.map(r=>`<tr><td><b>${icons[r.tp]} ${r.tp}</b><div style="background:#e5e7eb;height:8px;border-radius:4px;margin-top:4px"><div style="background:#0E6BFF;height:8px;border-radius:4px;width:${Math.round(Math.abs(r.net)/maxNet*100)}%"></div></div></td>
+  <td>${r.sales}</td><td>${r.rets}</td><td><b>${r.net}</b></td><td>${Math.round(r.net/totalNet*100)}%</td>
+  <td>${r.byCat.INSURANCE}</td><td>${r.byCat.WARRANTY}</td><td>${r.byCat.BOTH}</td><td>${r.byCat.USED}</td>
+  <td>${r.docMoney.toLocaleString()} ج</td><td>${r.avg.toLocaleString()} ج</td></tr>`).join("")+
+  `</tbody></table>`+(rows.length?"":"<div class='desc'>مفيش بيانات بالفلاتر دي</div>");
+}
+const origRender=render;
+render=function(){origRender();try{renderDeviceAnalysis()}catch(e){}};
 </script>
 </body></html>
