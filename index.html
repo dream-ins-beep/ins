@@ -129,7 +129,7 @@ select option{background:#0f172a;color:#fff}
 <div class="grid">
 <div class="field"><label>1) حمّل النموذج</label><button class="btn btn-small" onclick="downloadTemplate()" style="width:100%">⬇ تحميل نموذج Excel (CSV)</button><small style="color:#94a3b8">بيفتح في Excel عادي وبيترفع هنا تاني</small></div>
 <div class="field"><label>2) ارفع الملف المليان هنا</label><input id="importFile" type="file" accept=".xlsx,.xls,.csv" onchange="handleImportFile(this)"><small style="color:#94a3b8">Excel أو CSV - أول صف لازم يكون أسماء الأعمدة</small></div>
-<div class="field"><label>3) النتيجة</label><div id="importSummary" style="font-weight:800;color:#fde68a">لسه مرفعتش ملف</div><button class="btn btn-small btn-orange" onclick="clearImportResults()" style="margin-top:6px">مسح رسائل الاستيراد</button></div>
+<div class="field"><label>أوبشن</label><label style="display:flex;gap:8px;align-items:center;font-weight:800;cursor:pointer"><input type="checkbox" id="allowShortName" style="width:20px;height:20px"> السماح باسم عميل أقل من 3 أسماء</label><small style="color:#94a3b8">علم عليها قبل الرفع لو الشيت فيه أسماء ثنائية وعايزها تتسجل</small></div><div class="field"><label>3) النتيجة</label><div id="importSummary" style="font-weight:800;color:#fde68a">لسه مرفعتش ملف</div><button class="btn btn-small btn-orange" onclick="clearImportResults()" style="margin-top:6px">مسح رسائل الاستيراد</button></div>
 </div>
 <div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;flex-wrap:wrap">
 <div style="flex:1;min-width:260px"><div id="importOk" class="ok"></div><div id="importErr" class="err"></div></div>
@@ -457,7 +457,7 @@ if(current&&current.type==="branch"&&code!==current.code) return {err:"الفر�
 if(!date) return {err:"التاريخ ناقص"};
 if(/^\d{5}$/.test(date)){let d=new Date(Math.round((Number(date)-25569)*86400*1000)); date=d.toISOString().slice(0,10);}
 else if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date)){let parts=date.split("/"); date=parts[2]+"-"+parts[1].padStart(2,"0")+"-"+parts[0].padStart(2,"0");}
-if(name.split(/\s+/).filter(x=>x.length>=2).length<3) return {err:"اسم العميل لازم 3 أسماء"};
+if(!name) return {err:"اسم العميل ناقص"}; if(!(document.getElementById("allowShortName")||{}).checked&&name.split(/\s+/).filter(x=>x.length>=2).length<3) return {err:"اسم العميل لازم 3 أسماء - أو علم على أوبشن السماح باسم أقل من 3 أسماء وارفع تاني"};
 if(!/^\d{14}$/.test(nid)) return {err:"الرقم القومي لازم 14 رقم"};
 if(!/^01\d{9}$/.test(phone)) return {err:"الموبايل لازم 11 رقم ويبدأ بـ 01"};
 if(!serial) return {err:"السيريال ناقص"}; if(!desc) return {err:"وصف الجهاز ناقص"};
@@ -522,6 +522,8 @@ async function loadFromSheet(){
   if(!out.ok) throw 0; sheetFails=0;sheetConnected=true;
   let sheetRecs=(out.sales||[]).map(r=>rowToRec(r,false));
   (out.returns||[]).forEach(r=>{let rr=rowToRec(r,true);let m=sheetRecs.find(x=>x.serial===rr.serial&&x.doc===rr.doc);if(m){m.status="returned";m.returnDate=rr.returnDate;m.returnNote=rr.returnNote;m.returnSheetSynced=true;}else sheetRecs.push(rr);});
+  let pendingDels=JSON.parse(localStorage.getItem("d2000_pending_deletes")||"[]");
+  sheetRecs=sheetRecs.filter(r=>!pendingDels.some(d=>String(d.serial)===String(r.serial)&&String(d.doc)===String(r.doc)));
   let key=r=>r.serial+"|"+r.doc+"|"+r.date;
   let localNew=records.filter(r=>!r.sheetSynced&&!sheetRecs.some(s=>key(s)===key(r)));
   records=[...localNew,...sheetRecs];
