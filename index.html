@@ -150,7 +150,7 @@ select option{background:#0f172a;color:#fff}
 <div class="kpi k2"><small>فلوس أجهزة (صافي)</small><b id="k2">0 ج</b></div>
 <div class="kpi k4"><small>فلوس وثائق (صافي)</small><b id="kDoc">0 ج</b></div>
 <div class="kpi k6"><small>الإجمالي كله (صافي)</small><b id="kTotal">0 ج</b></div></div>
-<div class="card" style="margin-top:12px;border:1.5px solid #0E6BFF"><h2>📱 تحليل الوثائق حسب نوع الجهاز</h2>
+<div class="card" id="devCard" style="margin-top:12px;border:1.5px solid #0E6BFF"><h2>📱 الوثائق حسب نوع الجهاز</h2>
 <div class="desc">كام وثيقة طلعت على موبايل وكام على لابتوب وكام على ساعة، بالصافي بعد المرتجعات. بيحترم فلتر الفرع والتاريخ اللي فوق.</div>
 <div class="filters"><div><label>نوع الوثيقة</label><select id="ana_doccat" onchange="renderDeviceAnalysis()"><option value="">كل الأنواع</option><option value="INSURANCE">INSURANCE</option><option value="WARRANTY">Extended Warranty</option><option value="BOTH">INSURANCE + Warranty</option><option value="USED">USED Screen</option></select></div>
 <div><label>نوع الجهاز</label><select id="ana_devtype" onchange="renderDeviceAnalysis()"><option value="">كل الأجهزة</option><option>موبايل</option><option>لابتوب</option><option>ساعة</option><option>تابلت</option><option>سماعات</option><option>تلفزيون</option><option>أخرى</option></select></div></div>
@@ -477,7 +477,7 @@ if(!d){let nd=docCode.toLowerCase().replace(/\s+/g,"");
  docCode=d.code;}
 if(price<d.min||price>d.max){let correct=DOCS.filter(x=>x.cat===d.cat&&price>=x.min&&price<=x.max)[0]; return {err:"الوثيقة غلط لسعر الجهاز "+price.toLocaleString()+" ج - الصح: "+(correct?correct.code+" - "+correct.price+" ج":"وثيقة تانية")}; }
 if(records.some(x=>x.serial===serial&&x.docCat===d.cat&&x.status==="sale")) return {err:"السيريال متسجل قبل كده بنفس نوع الوثيقة ("+CATNAME[d.cat]+") ولسه متباع"};
-return {rec:{code,branch:BRANCHES[code],date,name,nid,phone,serial,desc,price,doc:docCode,docCat:d.cat,docLabel:d.label,docPrice:d.price,total:price+d.price,notes,status:"sale"}};
+return {rec:{code,branch:BRANCHES[code],date,name,nid,phone,serial,desc,price,doc:docCode,docCat:d.cat,docLabel:d.label,docPrice:d.price,total:price+d.price,notes:(name.split(/\s+/).filter(x=>x.length>=2).length<3?((notes?notes+" - ":"")+"برجاء إضافة اسم العميل ثلاثي"):notes),status:"sale"}};
 }
 function processImportRows(rows){
 if(!rows||rows.length<2){showErr("importErr","الملف فاضي - لازم يكون فيه صف الأعمدة + بيانات"); return;}
@@ -847,5 +847,27 @@ renderDeviceAnalysis=function(){
   </div><hr style="margin:18px 0;border:none;border-top:1.5px solid #e5e7eb">`;
  box.innerHTML=donut+bars+box.innerHTML;
 };
+</script>
+
+<script>
+// ===== Charts first, table collapsible, analysis refresh on open =====
+(function(){
+ let card=document.getElementById("devCard");
+ let kpis=document.querySelector("#page-analysis .kpis");
+ if(card&&kpis) kpis.after(card);
+ const origShowTab=showTab;
+ showTab=function(n,el){origShowTab(n,el); if(n==="analysis") render();};
+ const chartRender=renderDeviceAnalysis;
+ renderDeviceAnalysis=function(){
+  chartRender();
+  let box=document.getElementById("devTypeBox"); if(!box)return;
+  let i=box.innerHTML.indexOf("<table>");
+  if(i>0){
+   box.innerHTML=box.innerHTML.slice(0,i)+
+    '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">📋 الأرقام التفصيلية</summary>'+
+    box.innerHTML.slice(i)+'</details>';
+  }
+ };
+})();
 </script>
 </body></html>
