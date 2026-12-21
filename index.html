@@ -870,4 +870,41 @@ renderDeviceAnalysis=function(){
  };
 })();
 </script>
+
+<script>
+// ===== Fix: imported/sheet data not showing in tables =====
+function normDate(v){
+ let s=String(v||"").trim(); if(!s)return "";
+ let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return m[1]+"-"+m[2]+"-"+m[3];
+ m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+ if(m)return m[3]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0");
+ let d=new Date(s); if(!isNaN(d))return d.toISOString().slice(0,10);
+ return s.slice(0,10);
+}
+const origRowToRec=rowToRec;
+rowToRec=function(r,isRet){
+ let rec=origRowToRec(r,isRet);
+ rec.date=normDate(r[0]); rec.code=String(r[1]||"").trim();
+ rec.serial=String(r[6]||"").trim(); rec.doc=String(r[9]||"").trim();
+ if(!isRet&&String(r[13]||"").includes("مرتجع"))rec.status="returned";
+ if(isRet)rec.returnDate=normDate(r[15]);
+ return rec;
+};
+function clearTableFilters(){
+ ["flt_from","flt_to","flt_q"].forEach(id=>{let e=document.getElementById(id);if(e)e.value="";});
+ ["flt_status","flt_cat"].forEach(id=>{let e=document.getElementById(id);if(e)e.value="";});
+ if(current&&current.type!=="branch"){let e=document.getElementById("flt_branch");if(e)e.value="";selectedBranch="";}
+}
+const importBeforeFix=processImportRows;
+processImportRows=function(rows){
+ importBeforeFix(rows);
+ // re-imported serials must not stay hidden by an old pending-delete marker
+ try{
+  let pd=JSON.parse(localStorage.getItem("d2000_pending_deletes")||"[]");
+  pd=pd.filter(d=>!records.some(r=>String(r.serial)===String(d.serial)&&String(r.doc)===String(d.doc)&&!r.sheetSynced));
+  localStorage.setItem("d2000_pending_deletes",JSON.stringify(pd));
+ }catch(e){}
+ clearTableFilters(); render();
+};
+</script>
 </body></html>
