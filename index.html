@@ -290,7 +290,7 @@ if(!serial) return showErr("formErr","اكتب سيريال الجهاز"); if(!
 if(!price||price<=0) return showErr("formErr","اكتب سعر الجهاز صح"); if(!docCode) return showErr("formErr","اختار الوثيقة");
 let d=DOCS.find(x=>x.code===docCode);
 if(price<d.min||price>d.max){let correct=DOCS.filter(x=>x.cat===d.cat&&price>=x.min&&price<=x.max)[0]; return showErr("formErr",`⚠️ مش هينفع تحفظ - الوثيقة دي غلط! الصح: ${correct?correct.code+" - "+correct.price+" ج":"اختار وثيقة تانية"}`);}
-if(records.some(r=>r.serial===serial&&r.docCat===d.cat&&r.status==="sale")) return showErr("formErr","السيريال ده متسجل قبل كده بنفس نوع الوثيقة ("+CATNAME[d.cat]+") ولسه متباع - لو نوع الوثيقة مختلف هيتسجل عادي");
+if(records.some(r=>r.serial===serial&&(r.docCat===d.cat||(r.docCat==="BOTH"&&(d.cat==="INSURANCE"||d.cat==="WARRANTY"))||(d.cat==="BOTH"&&(r.docCat==="INSURANCE"||r.docCat==="WARRANTY")))&&r.status==="sale")) return showErr("formErr","السيريال ده متسجل قبل كده بنفس نوع الوثيقة ("+CATNAME[d.cat]+") ولسه متباع - لو نوع الوثيقة مختلف هيتسجل عادي");
 records.unshift({code,branch:BRANCHES[code],date,name,nid,phone,serial,desc,price,doc:docCode,docCat:d.cat,docLabel:d.label,docPrice:d.price,total:price+d.price,notes,status:"sale"});
 saveRec(); document.getElementById("formOk").style.display="block";
 ["f_name","f_nid","f_phone","f_serial","f_desc","f_price","f_notes","f_docprice"].forEach(id=>document.getElementById(id).value=""); document.getElementById("f_doc").value=""; document.getElementById("suggestBox").style.display="none"; document.getElementById("docOk").style.display="none"; render();}
@@ -476,7 +476,7 @@ if(!d){let nd=docCode.toLowerCase().replace(/\s+/g,"");
  if(!d) return {err:"مفيش وثيقة "+cat+" لسعر الجهاز "+price};
  docCode=d.code;}
 if(price<d.min||price>d.max){let correct=DOCS.filter(x=>x.cat===d.cat&&price>=x.min&&price<=x.max)[0]; return {err:"الوثيقة غلط لسعر الجهاز "+price.toLocaleString()+" ج - الصح: "+(correct?correct.code+" - "+correct.price+" ج":"وثيقة تانية")}; }
-if(records.some(x=>x.serial===serial&&x.docCat===d.cat&&x.status==="sale")) return {err:"السيريال متسجل قبل كده بنفس نوع الوثيقة ("+CATNAME[d.cat]+") ولسه متباع"};
+if(records.some(x=>x.serial===serial&&(x.docCat===d.cat||(x.docCat==="BOTH"&&(d.cat==="INSURANCE"||d.cat==="WARRANTY"))||(d.cat==="BOTH"&&(x.docCat==="INSURANCE"||x.docCat==="WARRANTY")))&&x.status==="sale")) return {err:"السيريال متسجل قبل كده بنفس نوع الوثيقة ("+CATNAME[d.cat]+") ولسه متباع"};
 return {rec:{code,branch:BRANCHES[code],date,name,nid,phone,serial,desc,price,doc:docCode,docCat:d.cat,docLabel:d.label,docPrice:d.price,total:price+d.price,notes:(name.split(/\s+/).filter(x=>x.length>=2).length<3?((notes?notes+" - ":"")+"برجاء إضافة اسم العميل ثلاثي"):notes),status:"sale"}};
 }
 function processImportRows(rows){
@@ -708,7 +708,7 @@ processImportRows=function(rows){
   let price=Number(String(r[idx.DevicePrice]||"").replace(/,/g,"")||0);
   let d=docFromDescPrice(invDesc,price);
   if(!price||!d){errors.push({row,serial,err:"مش عارف أحدد الوثيقة من الوصف وسعر الجهاز"});return;}
-  if(records.some(x=>x.serial===serial&&x.docCat===d.cat&&x.status==="sale")){
+  if(records.some(x=>x.serial===serial&&(x.docCat===d.cat||(x.docCat==="BOTH"&&(d.cat==="INSURANCE"||d.cat==="WARRANTY"))||(d.cat==="BOTH"&&(x.docCat==="INSURANCE"||x.docCat==="WARRANTY")))&&x.status==="sale")){
     errors.push({row,serial,err:"السيريال متسجل بيع ولسه ما اترجعش"});return;}
   records.unshift({code,branch:BRANCHES[code],date,
     name:clean(r[idx.CustomerName])||clean(r[descCols[1]]),
@@ -906,5 +906,79 @@ processImportRows=function(rows){
  }catch(e){}
  clearTableFilters(); render();
 };
+</script>
+
+<script>
+// ===== Derive doc category from label when sheet code is unknown =====
+const rowToRecBeforeCatFix=rowToRec;
+rowToRec=function(r,isRet){
+ let rec=rowToRecBeforeCatFix(r,isRet);
+ if(!rec.docCat){
+  let s=String(rec.docLabel||"").toLowerCase().replace(/\s+/g,"");
+  rec.docCat=s.includes("used")?"USED":(s.includes("insurance")&&s.includes("extend"))?"BOTH":s.includes("extend")?"WARRANTY":s.includes("insurance")?"INSURANCE":"";
+ }
+ return rec;
+};
+</script>
+
+<script>
+// ===== Date normalization everywhere + import preview/edit =====
+function normDate2(v){
+ let s=String(v||"").trim(); if(!s)return "";
+ let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+ if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
+ m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+ if(m){let a=+m[1],b=+m[2];
+   // if first part >12 it is day; if second >12 first is month; else assume day/month
+   let day=a>12?a:(b>12?b:a), mon=a>12?b:(b>12?a:b);
+   return m[3]+"-"+String(mon).padStart(2,"0")+"-"+String(day).padStart(2,"0");}
+ let d=new Date(s); if(!isNaN(d))return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+ return s.slice(0,10);
+}
+const renderBeforeDateFix=render;
+render=function(){
+ records.forEach(r=>{r.date=normDate2(r.date); if(r.returnDate)r.returnDate=normDate2(r.returnDate);});
+ renderBeforeDateFix();
+};
+// --- staging preview ---
+let stagedRows=null;
+const importBeforePreview=processImportRows;
+processImportRows=function(rows){
+ let header=(rows&&rows[0]||[]).map(h=>String(h||"").trim());
+ if(!header.includes("OrderType")){importBeforePreview(rows);return;}
+ stagedRows=JSON.parse(JSON.stringify(rows));
+ let idx={}; header.forEach((h,i)=>{if(!(h in idx))idx[h]=i;});
+ let cols=[["OrderDate","التاريخ"],["OrderType","النوع"],["SOLine.SiteID","الفرع"],["CustomerName","العميل"],["CustomerPhone","الموبايل"],["DeviceSerial","السيريال"],["DeviceModel","الجهاز"],["DevicePrice","سعر الجهاز"],["InventoryID_description","الوثيقة"]];
+ let body=stagedRows.slice(1).map((r,i)=>{
+  if(!r.join("").trim())return "";
+  return "<tr>"+cols.map(([k])=>{
+   let v=r[idx[k]]==null?"":String(r[idx[k]]);
+   if(k==="OrderDate")v=normDate2(v);
+   return `<td><input data-row="${i+1}" data-col="${idx[k]}" value="${v.replace(/"/g,"&quot;")}" style="width:100%;min-width:90px;padding:5px;border:1px solid #cbd5e1;border-radius:6px"></td>`;
+  }).join("")+`<td><button class="btn btn-small btn-orange" onclick="this.closest('tr').remove()">حذف</button></td></tr>`;
+ }).join("");
+ let old=document.getElementById("stageModal"); if(old)old.remove();
+ let div=document.createElement("div"); div.id="stageModal";
+ div.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;overflow:auto;padding:18px";
+ div.innerHTML=`<div style="background:#fff;border-radius:14px;padding:18px;max-width:1250px;margin:auto">
+  <h2>👀 مراجعة الشيت قبل التسجيل</h2>
+  <div class="desc">دي الداتا اللي اتسحبت من الشيت. عدل أي خانة، أو احذف رو، وبعدين دوس تأكيد. لسه مفيش حاجة اتسجلت ولا اتصدرت للجوجل شيت.</div>
+  <div style="overflow:auto;max-height:62vh"><table><thead><tr>${cols.map(c=>"<th>"+c[1]+"</th>").join("")}<th></th></tr></thead><tbody>${body}</tbody></table></div>
+  <div style="display:flex;gap:10px;margin-top:14px">
+   <button class="btn" onclick="confirmStagedImport()">✅ تأكيد وتسجيل</button>
+   <button class="btn btn-orange" onclick="document.getElementById('stageModal').remove()">❌ إلغاء</button>
+  </div></div>`;
+ document.body.appendChild(div);
+};
+function confirmStagedImport(){
+ let kept=new Set();
+ document.querySelectorAll("#stageModal input[data-row]").forEach(inp=>{
+  let r=+inp.dataset.row,c=+inp.dataset.col;
+  stagedRows[r][c]=inp.value; kept.add(r);
+ });
+ let rows=[stagedRows[0],...stagedRows.slice(1).filter((r,i)=>kept.has(i+1))];
+ document.getElementById("stageModal").remove();
+ importBeforePreview(rows);
+}
 </script>
 </body></html>
