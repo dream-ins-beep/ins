@@ -332,7 +332,7 @@ async function uploadMonthFile(files){if(!files||!files.length)return;
   Object.keys(_src).forEach(k=>distributeMonthRows(k,_src[k]))}
  saveMonths();renderMonths()}
 function mBar(id,labels,data,color){if(mCharts[id])mCharts[id].destroy();
- mCharts[id]=new Chart(document.getElementById(id),{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:color,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}})}
+ mCharts[id]=new Chart(document.getElementById(id),{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:color,borderRadius:4,barPercentage:.55,categoryPercentage:.75,maxBarThickness:26}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}})}
 function renderMonthCharts(){let br=mBranch.value||'__area',metric=mMetric.value;
  let targetRow=br=='__area'?ROWS.find(r=>r.type=='area'):ROWS.find(r=>r.type=='branch'&&r.branch==br);
  let val=(i,ci)=>{let d=MONTHDATA[i];if(!d||!d.achs||!d.achs[br])return 0;let a=d.achs[br][ci];return metric=='pct'?(targetRow.targets[ci]?+(a/targetRow.targets[ci]*100).toFixed(1):0):a};
@@ -422,14 +422,19 @@ async function fbLoad(){try{let r=await fetch(firebaseConfig.databaseURL+'/dream
  }catch(e){}fbReady=true}
 
 function rowMonth(v){if(v==null||v==='')return -1;
+ let _s=String(v).trim().toLowerCase();let monthNamesEn=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+ for(let i=0;i<12;i++)if(_s.includes(monthNamesEn[i]))return i;
+ if(/^\d{6}$/.test(_s)){let b=+_s.slice(4);if(+_s.slice(0,4)>2000&&b>=1&&b<=12)return b-1;let c=+_s.slice(0,2);if(c>=1&&c<=12)return c-1}
+ let _m=_s.match(/^(\d{1,2})[-\/](\d{2})$/);if(_m)return +_m[1]-1;
  if(typeof v=='number'&&v>20000){let d=new Date(Math.round((v-25569)*86400000));return d.getUTCMonth()}
  let s=String(v).trim();
  let m=s.match(/^(\d{4})[-/](\d{1,2})/);if(m)return +m[2]-1;
  m=s.match(/^(\d{1,2})[-/](\d{4})/);if(m)return +m[1]-1;
  m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);if(m)return +m[2]-1;
  let d=new Date(s);return isNaN(d)?-1:d.getMonth()}
-function distributeMonthRows(name,rows){let head=rows[0],groups={};
- rows.slice(1).forEach(r=>{let m=rowMonth(r[8]);if(m<0)m=curMonth;(groups[m]=groups[m]||[]).push(r)});
+function distributeMonthRows(name,rows){let head=rows[0]||[],groups={};
+ let dc=head.findIndex(x=>String(x).toLowerCase().includes('finperiod')||String(x).toLowerCase().includes('date'));if(dc<0)dc=8;
+ rows.slice(1).forEach(r=>{let m=rowMonth(r[dc]);if(m<0)m=curMonth;(groups[m]=groups[m]||[]).push(r)});
  Object.keys(groups).forEach(m=>{let d=MONTHDATA[m]=MONTHDATA[m]||{src:{},sheets:0};d.src=d.src||{};
   d.src[name]=mergeRows(d.src[name],[head].concat(groups[m]));
   d.sheets=Object.keys(d.src).length;d.achs=monthAchsFromSources(d.src)})}
